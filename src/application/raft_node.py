@@ -121,7 +121,7 @@ class RaftNode:
                 self._core.role = Role.LEADER
                 for p in self._config.peers:
                     self._next_index[p] = self._core._last_log_index() + 1
-                asyncio.create_task(self._heartbeat_loop())
+                self._tasks.append(asyncio.create_task(self._heartbeat_loop()))
 
     async def _heartbeat_loop(self) -> None:
         while True:
