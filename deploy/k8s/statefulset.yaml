@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: raft
+  namespace: default
+spec:
+  serviceName: raft-internal
+  replicas: 3
+  selector:
+    matchLabels:
+      app: raft
+  template:
+    metadata:
+      labels:
+        app: raft
+    spec:
+      initContainers:
+        - name: select-config
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              ORDINAL=$(hostname | rev | cut -d- -f1 | rev)
+              cp /configs/config-raft-${ORDINAL}.json /etc/raft/config.json
+          volumeMounts:
+            - name: configs
+              mountPath: /configs
+            - name: raft-config-dir
+              mountPath: /etc/raft
+      containers:
+        - name: raft
+          image: raftproject:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: CONFIG_PATH
+              value: /etc/raft/config.json
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: raft-config-dir
+              mountPath: /etc/raft
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: configs
+          configMap:
+            name: raft-config
+        - name: raft-config-dir
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

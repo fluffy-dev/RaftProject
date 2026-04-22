@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: raft-internal
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: raft
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http

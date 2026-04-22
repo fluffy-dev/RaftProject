@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: raft-config
+  namespace: default
+data:
+  config-raft-0.json: |
+    {
+      "node_id": "raft-0",
+      "peers": ["raft-1.raft-internal", "raft-2.raft-internal"],
+      "data_dir": "/data"
+    }
+  config-raft-1.json: |
+    {
+      "node_id": "raft-1",
+      "peers": ["raft-0.raft-internal", "raft-2.raft-internal"],
+      "data_dir": "/data"
+    }
+  config-raft-2.json: |
+    {
+      "node_id": "raft-2",
+      "peers": ["raft-0.raft-internal", "raft-1.raft-internal"],
+      "data_dir": "/data"
+    }
