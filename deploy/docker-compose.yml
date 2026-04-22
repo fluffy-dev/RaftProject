@@ -1,0 +1,53 @@
+version: "3.9"
+
+networks:
+  raft:
+    driver: bridge
+
+services:
+  raft-0:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: raft-0
+    hostname: raft-0
+    networks: [raft]
+    ports: ["8000:8000"]
+    volumes:
+      - ./config/raft-0.json:/etc/raft/config.json:ro
+      - raft-0-data:/data
+    environment:
+      CONFIG_PATH: /etc/raft/config.json
+
+  raft-1:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: raft-1
+    hostname: raft-1
+    networks: [raft]
+    ports: ["8001:8000"]
+    volumes:
+      - ./config/raft-1.json:/etc/raft/config.json:ro
+      - raft-1-data:/data
+    environment:
+      CONFIG_PATH: /etc/raft/config.json
+
+  raft-2:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: raft-2
+    hostname: raft-2
+    networks: [raft]
+    ports: ["8002:8000"]
+    volumes:
+      - ./config/raft-2.json:/etc/raft/config.json:ro
+      - raft-2-data:/data
+    environment:
+      CONFIG_PATH: /etc/raft/config.json
+
+volumes:
+  raft-0-data:
+  raft-1-data:
+  raft-2-data:

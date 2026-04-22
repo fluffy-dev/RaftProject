@@ -1,0 +1,5 @@
+{
+  "node_id": "raft-2",
+  "peers": ["raft-0", "raft-1"],
+  "data_dir": "/data"
+}
