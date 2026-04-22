@@ -72,7 +72,7 @@ class RaftNode:
             async with self._lock:
                 if self._core.last_applied >= index:
                     return
-            self._commit_event.clear()
+                self._commit_event.clear()
             await asyncio.wait_for(self._commit_event.wait(), timeout=5.0)
 
     async def _election_loop(self) -> None:
@@ -129,6 +129,7 @@ class RaftNode:
                 if self._core.role != Role.LEADER:
                     return
             await self._send_heartbeats()
+            self._election_event.set()
             await asyncio.sleep(_HEARTBEAT_INTERVAL)
 
     async def _send_heartbeats(self) -> None:
