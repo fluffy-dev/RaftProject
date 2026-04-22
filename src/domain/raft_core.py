@@ -64,4 +64,30 @@ class RaftCore:
         return VoteResponse(term=self.current_term, vote_granted=False)
 
     async def handle_append_entries(self, args: AppendRequest) -> AppendResponse:
-        raise NotImplementedError
+        if args.term > self.current_term:
+            self.current_term = args.term
+            self.voted_for = None
+            self.role = Role.FOLLOWER
+
+        if args.term < self.current_term:
+            return AppendResponse(term=self.current_term, success=False)
+
+        self.role = Role.FOLLOWER
+        self.leader_id = args.leader_id
+
+        if args.prev_log_index > 0:
+            if len(self.log) < args.prev_log_index:
+                return AppendResponse(term=self.current_term, success=False, reset_timer=True)
+            if self.log[args.prev_log_index - 1].term != args.prev_log_term:
+                return AppendResponse(term=self.current_term, success=False, reset_timer=True)
+
+        if args.entries:
+            self.log = self.log[:args.prev_log_index]
+            self.log.extend(args.entries)
+            await self._persist()
+
+        if args.leader_commit > self.commit_index:
+            last_index = self.log[-1].index if self.log else 0
+            self.commit_index = min(args.leader_commit, last_index)
+
+        return AppendResponse(term=self.current_term, success=True, reset_timer=True)
