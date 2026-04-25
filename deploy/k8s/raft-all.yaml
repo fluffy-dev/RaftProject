@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: raft-internal
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: raft
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: raft-external
+  namespace: default
+spec:
+  type: LoadBalancer
+  selector:
+    app: raft
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: raft
+  namespace: default
+spec:
+  serviceName: raft-internal
+  replicas: 3
+  selector:
+    matchLabels:
+      app: raft
+  template:
+    metadata:
+      labels:
+        app: raft
+    spec:
+      initContainers:
+        - name: configure-raft
+          image: busybox
+          env:
+            - name: REPLICAS
+              value: "3"
+          command:
+            - sh
+            - -c
+            - |
+              ORDINAL=$(hostname | rev | cut -d- -f1 | rev)
+              NODE_ID="raft-${ORDINAL}"
+              PEERS=""
+              for i in $(seq 0 $(($REPLICAS - 1))); do
+                if [ "$i" != "$ORDINAL" ]; then
+                  if [ -n "$PEERS" ]; then PEERS="${PEERS}, "; fi
+                  PEERS="${PEERS}\"raft-${i}.raft-internal\""
+                fi
+              done
+              cat <<EOF > /etc/raft/config.json
+              {
+                "node_id": "${NODE_ID}",
+                "peers": [${PEERS}],
+                "data_dir": "/data"
+              }
+              EOF
+          volumeMounts:
+            - name: raft-config-dir
+              mountPath: /etc/raft
+      containers:
+        - name: raft
+          image: raftproject:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: CONFIG_PATH
+              value: /etc/raft/config.json
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: raft-config-dir
+              mountPath: /etc/raft
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: raft-config-dir
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
